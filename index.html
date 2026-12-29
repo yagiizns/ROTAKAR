@@ -1,512 +1,700 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>RotaKâr — Sürücü Kokpit</title>
-  <meta name="theme-color" content="#0b0f14" />
+  <meta name="theme-color" content="#090d14" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #0b0f14;
-      --card: #131a23;
-      --card-2: #19222e;
-      --border: #243142;
-      --text: #eef3f9;
-      --muted: #8ea0b5;
-      --accent: #22c55e;
-      --accent-soft: rgba(34,197,94,0.14);
-      --warn: #f59e0b;
+      --bg: #090d14;
+      --surface: #111827;
+      --surface-2: #172033;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
       --danger: #ef4444;
-      --blue: #38bdf8;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --radius: 16px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 84px; }
-    .container { max-width: 480px; margin: 0 auto; padding: 14px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .muted { color: var(--muted); font-size: 12px; }
-    .big { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
-    .title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
-    .green { color: var(--accent); }
-    .amber { color: var(--warn); }
-    .red { color: var(--danger); }
-    .blue { color: var(--blue); }
-    .badge { font-size: 11px; padding: 4px 8px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); }
-    .badge.ok { color: var(--accent); border-color: rgba(34,197,94,0.4); background: var(--accent-soft); }
-    .badge.exp { color: var(--danger); border-color: rgba(239,68,68,0.4); background: rgba(239,68,68,0.12); }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(900px 420px at 85% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(700px 380px at 10% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+      padding-bottom: 86px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px;
+      position: sticky; top: 10px; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+      background: linear-gradient(135deg, #10b981, #059669); color: #04130d; font-weight: 800;
+    }
+    .title { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    }
+    .pill.ok { background: var(--accent-soft); color: #6ee7b7; border-color: rgba(16,185,129,.35); }
+    .pill.warn { background: var(--amber-soft); color: #fcd34d; border-color: rgba(245,158,11,.35); }
 
-    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    @media (max-width: 780px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.22);
+    }
+    .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .pos { color: #34d399; }
+    .neg { color: #f87171; }
+    .info { color: #38bdf8; }
+    .amber { color: #fbbf24; }
+
+    .progress {
+      height: 10px; border-radius: 999px; background: rgba(148,163,184,.16);
+      overflow: hidden; margin-top: 10px;
+    }
+    .progress > div {
+      height: 100%; background: linear-gradient(90deg, #38bdf8, #10b981);
+      transition: width .25s ease;
+    }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     input, select {
-      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 11px 12px; font-size: 15px; outline: none;
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 14px; outline: none;
     }
     input:focus, select:focus { border-color: var(--accent); }
+    .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 680px) { .form-grid { grid-template-columns: 1fr; } }
 
     button {
-      width: 100%; border: none; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700;
-      cursor: pointer; background: var(--accent); color: #052e16; margin-top: 10px;
+      border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: 13px;
+      cursor: pointer; transition: transform .08s ease, opacity .15s ease;
     }
-    button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, #10b981, #059669); color: #04130d; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-warn { background: var(--amber-soft); color: #fde68a; border: 1px solid rgba(245,158,11,.35); }
+    .btn-danger { background: var(--danger-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
 
-    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 12px; }
-    .brand { font-size: 19px; font-weight: 900; letter-spacing: -0.5px; }
-    .brand span { color: var(--accent); }
-
-    .tabs {
-      position: fixed; bottom: 0; left: 0; right: 0; background: #0e141c; border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); z-index: 50;
-    }
-    .tab-btn {
-      background: transparent; color: var(--muted); margin: 0; padding: 6px 4px; font-size: 11px; font-weight: 600;
-      display: flex; flex-direction: column; align-items: center; gap: 3px; border-radius: 10px;
-    }
-    .tab-btn.active { color: var(--accent); background: var(--accent-soft); }
+    .table-wrap { overflow-x: auto; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 
     .page { display: none; }
     .page.active { display: block; }
     .hidden { display: none !important; }
 
-    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
-    .seg button { margin: 0; padding: 8px; font-size: 13px; background: transparent; color: var(--muted); }
-    .seg button.active { background: var(--card-2); color: var(--text); }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: rgba(9, 13, 20, 0.92); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border); padding: 8px 10px; gap: 6px;
+    }
+    .nav-btn {
+      background: transparent; color: var(--muted); padding: 8px 6px; border-radius: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px;
+    }
+    .nav-btn.active { background: var(--accent-soft); color: #6ee7b7; }
 
-    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
-    .list-item:last-child { border-bottom: none; }
-    .msg { font-size: 13px; padding: 10px; border-radius: 10px; margin-top: 10px; background: var(--card-2); border: 1px solid var(--border); }
-    .msg.err { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
-    .msg.ok { border-color: rgba(34,197,94,0.5); color: #86efac; }
+    .msg { margin-top: 10px; font-size: 13px; }
+    .msg.ok { color: #34d399; }
+    .msg.err { color: #f87171; }
   </style>
 </head>
 <body>
-
-<div class="container">
-  <div class="topbar">
-    <div class="brand">Rota<span>Kâr</span></div>
-    <span id="subBadge" class="badge">Bağlanıyor...</span>
-  </div>
-
-  <!-- AUTH EKRANI -->
-  <div id="authView" class="card hidden">
-    <div class="seg">
-      <button id="authLoginTab" class="active" onclick="switchAuthMode('login')">Giriş Yap</button>
-      <button id="authSignupTab" onclick="switchAuthMode('signup')">Kayıt Ol</button>
-    </div>
-
-    <div id="signupExtra" class="hidden">
-      <label>Takma Ad / İsim</label>
-      <input id="authName" placeholder="Örn: Yağız" />
-      <label>Araç (Marka / Model / Yıl)</label>
-      <input id="authVehicle" placeholder="Örn: 2021 VW Polo 1.0 TSI" />
-      <label>Ortalama Yakıt Tüketimi (L / 100 km)</label>
-      <input id="authCons" type="number" step="0.1" value="6.5" />
-    </div>
-
-    <label>E-posta</label>
-    <input id="authEmail" type="email" placeholder="ornek@mail.com" />
-    <label>Şifre</label>
-    <input id="authPass" type="password" placeholder="En az 6 karakter" />
-
-    <button id="authSubmitBtn" onclick="submitAuth()">Giriş Yap</button>
-    <div id="authMsg" class="msg hidden"></div>
-  </div>
-
-  <!-- UYGULAMA -->
-  <div id="appView" class="hidden">
-
-    <!-- 1. KOKPİT -->
-    <section id="page-kokpit" class="page active">
-      <div class="card">
-        <div class="muted">Bugünkü Kümülatif Net Kâr</div>
-        <div id="kpNetProfit" class="big green">0,00 TL</div>
-        <div class="row" style="margin-top:8px;">
-          <span class="muted" id="kpTripCount">0 yolculuk · 0 km</span>
-          <span class="muted" id="kpCostPerKm">KM: 0,00 TL</span>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <div class="muted">Nakit Gelir</div>
-          <div id="kpCash" class="title blue" style="margin:4px 0 0;">0,00 TL</div>
-        </div>
-        <div class="card">
-          <div class="muted">Dijital Gelir</div>
-          <div id="kpDigital" class="title amber" style="margin:4px 0 0;">0,00 TL</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="title">Bu İşe Girilir mi? (Hızlı Hesap)</div>
-        <div class="grid-2">
-          <div>
-            <label>Mesafe (km)</label>
-            <input id="quickKm" type="number" step="0.1" placeholder="7" oninput="calcQuick()" />
-          </div>
-          <div>
-            <label>Ücret (TL)</label>
-            <input id="quickFare" type="number" step="1" placeholder="300" oninput="calcQuick()" />
-          </div>
-        </div>
-        <div id="quickOut" class="msg" style="margin-top:10px;">
-          Mesafe ve ücret gir, yakıt & net kârı anında gör.
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="title">Son Yolculuklar</div>
-        <div id="recentTrips"><div class="muted">Henüz kayıt yok.</div></div>
-      </div>
-    </section>
-
-    <!-- 2. YOLCULUK -->
-    <section id="page-yolculuk" class="page">
-      <div class="card">
-        <div class="title">Yolculuk Ekle</div>
-        <label>Mesafe (km)</label>
-        <input id="tripKm" type="number" step="0.1" placeholder="Örn: 7" oninput="previewTrip()" />
-        <label>Sürüş Ücreti (TL)</label>
-        <input id="tripFare" type="number" step="1" placeholder="Örn: 300" oninput="previewTrip()" />
-        <label>Ödeme Yöntemi</label>
-        <select id="tripPay">
-          <option value="cash">Nakit</option>
-          <option value="digital">Dijital / Havale</option>
-        </select>
-
-        <div id="tripPreview" class="msg" style="margin-top:12px;">
-          Mini Kâr Kartı burada görünecek.
-        </div>
-
-        <button id="saveTripBtn" onclick="saveTrip()">Yolculuğu Kaydet (Bulut)</button>
-        <div id="tripMsg" class="msg hidden"></div>
-      </div>
-    </section>
-
-    <!-- 3. YAKIT -->
-    <section id="page-yakit" class="page">
-      <div class="card">
-        <div class="title">Pompa Fişi ile Yakıt Fiyatı Güncelle</div>
-        <div class="muted" id="fuelCurrentInfo">Mevcut fiyat: 74,00 TL/L · Tüketim: 6,5 L/100km</div>
-        <label>Ödenen Tutar (TL)</label>
-        <input id="fuelAmount" type="number" step="1" placeholder="Örn: 600" />
-        <label>Alınan Litre</label>
-        <input id="fuelLiters" type="number" step="0.01" placeholder="Örn: 8.11" />
-        <button onclick="updateFuel()">Birim Fiyatı & KM Maliyetini Güncelle</button>
-        <div id="fuelMsg" class="msg hidden"></div>
-      </div>
-    </section>
-
-    <!-- 4. FİLO & LİDERLİK -->
-    <section id="page-filo" class="page">
-      <div class="card">
-        <div class="row">
-          <div class="title" style="margin:0;">Aylık Liderlik Tablosu</div>
-          <span class="badge ok">Ödül: +30 Gün</span>
-        </div>
-        <div class="muted" style="margin:6px 0 10px;">En çok KM ve en çok Yolcu birincilerine 1 ay ücretsiz üyelik.</div>
-        <div class="seg">
-          <button id="lbKmBtn" class="active" onclick="loadLeaderboard('km')">En Çok KM</button>
-          <button id="lbTripsBtn" onclick="loadLeaderboard('trips')">En Çok Yolcu</button>
-        </div>
-        <div id="lbList"><div class="muted">Yükleniyor...</div></div>
-      </div>
-
-      <div class="card">
-        <div class="title">Sürücü & Araç Profilim</div>
-        <label>Takma Ad</label>
-        <input id="profName" />
-        <label>Araç Bilgisi</label>
-        <input id="profVehicle" />
-        <label>Ortalama Tüketim (L / 100 km)</label>
-        <input id="profCons" type="number" step="0.1" />
-        <button class="secondary" onclick="saveProfile()">Profili Güncelle</button>
-        <button class="danger" onclick="signOut()">Çıkış Yap</button>
-        <div id="profMsg" class="msg hidden"></div>
-      </div>
-    </section>
-
-  </div>
-</div>
-
-<!-- ALT MENÜ -->
-<nav id="bottomNav" class="tabs hidden">
-  <button class="tab-btn active" onclick="showPage('kokpit', this)">📊<span>Kokpit</span></button>
-  <button class="tab-btn" onclick="showPage('yolculuk', this)">🚕<span>Yolculuk</span></button>
-  <button class="tab-btn" onclick="showPage('yakit', this)">⛽<span>Yakıt</span></button>
-  <button class="tab-btn" onclick="showPage('filo', this)">🏆<span>Filo</span></button>
-</nav>
-
-<script>
-  const SUPABASE_URL = "https://vrverepkqvkkgnkoimjc.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vMHwuZTwBOdCOvLdPepq1w_9kDnQPeR";
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-
-  let authMode = "login";
-  let currentUser = null;
-  let profile = null;
-  let trips = [];
-
-  const fmt = (n) => Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  function getCostPerKm() {
-    const cons = Number(profile?.avg_consumption_l100 || 6.5);
-    const price = Number(profile?.fuel_price_tl || 74.0);
-    return (cons / 100) * price;
-  }
-
-  function showMsg(id, text, type = "") {
-    const el = document.getElementById(id);
-    el.className = "msg " + type;
-    el.textContent = text;
-    el.classList.remove("hidden");
-  }
-
-  function switchAuthMode(mode) {
-    authMode = mode;
-    document.getElementById("authLoginTab").classList.toggle("active", mode === "login");
-    document.getElementById("authSignupTab").classList.toggle("active", mode === "signup");
-    document.getElementById("signupExtra").classList.toggle("hidden", mode === "login");
-    document.getElementById("authSubmitBtn").textContent = mode === "login" ? "Giriş Yap" : "Kayıt Ol ve Başla";
-  }
-
-  async function submitAuth() {
-    const email = document.getElementById("authEmail").value.trim();
-    const password = document.getElementById("authPass").value.trim();
-    if (!email || password.length < 6) return showMsg("authMsg", "Geçerli e-posta ve en az 6 haneli şifre gir.", "err");
-
-    try {
-      if (authMode === "signup") {
-        const displayName = document.getElementById("authName").value.trim() || email.split("@")[0];
-        const vehicleLabel = document.getElementById("authVehicle").value.trim();
-        const cons = Number(document.getElementById("authCons").value) || 6.5;
-
-        const { data, error } = await sb.auth.signUp({
-          email, password, options: { data: { display_name: displayName } }
-        });
-        if (error) throw error;
-        if (data.user) {
-  await sb.from("profiles").upsert({
-    id: data.user.id,
-    display_name: displayName,
-    vehicle_label: vehicleLabel,
-    avg_consumption_l100: cons,
-    fuel_price_tl: 74.0,
-    subscription_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-  });
-}
-        showMsg("authMsg", "Kayıt başarılı! Oturum açılıyor...", "ok");
-      } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      }
-      await boot();
-    } catch (e) {
-      showMsg("authMsg", e.message || "İşlem başarısız.", "err");
-    }
-  }
-
-  async function signOut() {
-    await sb.auth.signOut();
-    location.reload();
-  }
-
-  function showPage(name, btn) {
-    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
-    document.getElementById("page-" + name).classList.add("active");
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    if (name === "filo") loadLeaderboard("km");
-  }
-
-  async function boot() {
-    const { data: { user } } = await sb.auth.getUser();
-    if (!user) {
-      document.getElementById("authView").classList.remove("hidden");
-      document.getElementById("appView").classList.add("hidden");
-      document.getElementById("bottomNav").classList.add("hidden");
-      document.getElementById("subBadge").textContent = "Giriş Gerekli";
-      return;
-    }
-
-    currentUser = user;
-    const { data: prof } = await sb.from("profiles").select("*").eq("id", user.id).single();
-    profile = prof;
-    if (!profile) {
-  const fallback = {
-    id: user.id,
-    display_name: user.user_metadata?.display_name || user.email.split("@")[0],
-    vehicle_label: "",
-    avg_consumption_l100: 6.5,
-    fuel_price_tl: 74.0,
-    subscription_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-  };
-  await sb.from("profiles").upsert(fallback);
-  profile = fallback;
-}
-    const isActive = new Date(profile.subscription_expires_at) > new Date();
-    const badge = document.getElementById("subBadge");
-    badge.textContent = isActive ? "Aktif Üye" : "Süre Doldu";
-    badge.className = "badge " + (isActive ? "ok" : "exp");
-
-    document.getElementById("profName").value = profile.display_name || "";
-    document.getElementById("profVehicle").value = profile.vehicle_label || "";
-    document.getElementById("profCons").value = profile.avg_consumption_l100 || 6.5;
-
-    document.getElementById("authView").classList.add("hidden");
-    document.getElementById("appView").classList.remove("hidden");
-    document.getElementById("bottomNav").classList.remove("hidden");
-
-    await loadTrips();
-    renderAll();
-  }
-
-  async function loadTrips() {
-    const { data } = await sb.from("trips").select("*").order("created_at", { ascending: false }).limit(50);
-    trips = data || [];
-  }
-
-  function renderAll() {
-    const costPerKm = getCostPerKm();
-    let totalKm = 0, cash = 0, digital = 0, totalNet = 0;
-
-    trips.forEach(t => {
-      const km = Number(t.distance_km);
-      const fare = Number(t.fare_tl);
-      totalKm += km;
-      totalNet += (fare - km * costPerKm);
-      if (t.payment_method === "digital") digital += fare;
-      else cash += fare;
-    });
-
-    document.getElementById("kpNetProfit").textContent = `${fmt(totalNet)} TL`;
-    document.getElementById("kpTripCount").textContent = `${trips.length} yolculuk · ${fmt(totalKm)} km`;
-    document.getElementById("kpCostPerKm").textContent = `KM: ${fmt(costPerKm)} TL`;
-    document.getElementById("kpCash").textContent = `${fmt(cash)} TL`;
-    document.getElementById("kpDigital").textContent = `${fmt(digital)} TL`;
-    document.getElementById("fuelCurrentInfo").textContent =
-      `Mevcut fiyat: ${fmt(profile.fuel_price_tl)} TL/L · Tüketim: ${profile.avg_consumption_l100} L/100km`;
-
-    const recent = document.getElementById("recentTrips");
-    if (!trips.length) {
-      recent.innerHTML = `<div class="muted">Henüz yolculuk kaydı yok.</div>`;
-    } else {
-      recent.innerHTML = trips.slice(0, 6).map(t => {
-        const fuel = Number(t.distance_km) * costPerKm;
-        const net = Number(t.fare_tl) - fuel;
-        return `<div class="list-item">
-          <div>
-            <div><strong>${fmt(t.distance_km)} km</strong> · ${t.payment_method === "digital" ? "Dijital" : "Nakit"}</div>
-            <div class="muted">Ücret: ${fmt(t.fare_tl)} TL · Yakıt: -${fmt(fuel)} TL</div>
-          </div>
-          <div class="${net >= 0 ? "green" : "red"}" style="font-weight:700;">+${fmt(net)} TL</div>
-        </div>`;
-      }).join("");
-    }
-  }
-
-  function calcQuick() {
-    const km = Number(document.getElementById("quickKm").value);
-    const fare = Number(document.getElementById("quickFare").value);
-    if (!km || !fare) return;
-    const fuel = km * getCostPerKm();
-    const net = fare - fuel;
-    document.getElementById("quickOut").innerHTML =
-      `Yakıt: <strong>-${fmt(fuel)} TL</strong> · Net Kâr: <strong class="${net >= 0 ? "green" : "red"}">${fmt(net)} TL</strong>`;
-  }
-
-  function previewTrip() {
-    const km = Number(document.getElementById("tripKm").value);
-    const fare = Number(document.getElementById("tripFare").value);
-    if (!km || !fare) return;
-    const cpk = getCostPerKm();
-    const fuel = km * cpk;
-    const net = fare - fuel;
-    document.getElementById("tripPreview").innerHTML =
-      `Brüt: <strong>${fmt(fare)} TL</strong> | Yakıt (${km}×${fmt(cpk)}): <strong>-${fmt(fuel)} TL</strong><br>
-       Cebe Kalan Net Kâr: <strong class="green">${fmt(net)} TL</strong>`;
-  }
-
-  async function saveTrip() {
-    const km = Number(document.getElementById("tripKm").value);
-    const fare = Number(document.getElementById("tripFare").value);
-    const pay = document.getElementById("tripPay").value;
-    if (!km || km <= 0 || fare < 0) return showMsg("tripMsg", "Geçerli mesafe ve ücret gir.", "err");
-
-    const { error } = await sb.from("trips").insert({
-      user_id: currentUser.id,
-      distance_km: km,
-      fare_tl: fare,
-      payment_method: pay
-    });
-    if (error) return showMsg("tripMsg", error.message, "err");
-
-    document.getElementById("tripKm").value = "";
-    document.getElementById("tripFare").value = "";
-    showMsg("tripMsg", "Yolculuk buluta kaydedildi!", "ok");
-    await loadTrips();
-    renderAll();
-  }
-
-  async function updateFuel() {
-    const amount = Number(document.getElementById("fuelAmount").value);
-    const liters = Number(document.getElementById("fuelLiters").value);
-    if (!amount || !liters || liters <= 0) return showMsg("fuelMsg", "Tutar ve litre değerlerini doğru gir.", "err");
-
-    const newPrice = Number((amount / liters).toFixed(2));
-    const { error } = await sb.from("profiles").update({ fuel_price_tl: newPrice }).eq("id", currentUser.id);
-    if (error) return showMsg("fuelMsg", error.message, "err");
-
-    profile.fuel_price_tl = newPrice;
-    showMsg("fuelMsg", `Güncellendi! Yeni litre fiyatı: ${fmt(newPrice)} TL/L`, "ok");
-    renderAll();
-  }
-
-  async function loadLeaderboard(sortBy = "km") {
-    document.getElementById("lbKmBtn").classList.toggle("active", sortBy === "km");
-    document.getElementById("lbTripsBtn").classList.toggle("active", sortBy === "trips");
-
-    const orderCol = sortBy === "trips" ? "total_trips" : "total_km";
-    const { data, error } = await sb
-      .from("leaderboard_monthly")
-      .select("display_name, vehicle_label, total_km, total_trips")
-      .order(orderCol, { ascending: false });
-
-    const el = document.getElementById("lbList");
-    if (error) return el.innerHTML = `<div class="muted">Hata: ${error.message}</div>`;
-    if (!data || !data.length) return el.innerHTML = `<div class="muted">Bu ay henüz veri yok.</div>`;
-
-    el.innerHTML = data.map((row, idx) => `
-      <div class="list-item">
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">RK</div>
         <div>
-          <div><strong>#${idx + 1} ${row.display_name || "Sürücü"}</strong></div>
-          <div class="muted">${row.vehicle_label || "Araç belirtilmedi"}</div>
-        </div>
-        <div class="green" style="font-weight:700;">
-          ${sortBy === "trips" ? `${row.total_trips} yolcu` : `${fmt(row.total_km)} km`}
+          <div class="title">RotaKâr</div>
+          <div class="sub" id="userSubtitle">Sürücü Operasyon Kokpiti</div>
         </div>
       </div>
-    `).join("");
-  }
+      <div class="row-actions">
+        <span class="pill ok" id="subBadge">Aktif</span>
+        <span class="pill" id="shiftTimerPill">Mesai: Kapalı</span>
+        <button class="btn-secondary" id="logoutBtn" onclick="signOut()">Çıkış</button>
+      </div>
+    </header>
 
-  async function saveProfile() {
-    const display_name = document.getElementById("profName").value.trim();
-    const vehicle_label = document.getElementById("profVehicle").value.trim();
-    const avg_consumption_l100 = Number(document.getElementById("profCons").value) || 6.5;
+    <!-- AUTH -->
+    <section class="card hidden" id="authView" style="margin-top:16px; max-width:460px; margin-inline:auto;">
+      <div class="row-actions" style="margin-bottom:14px;">
+        <button class="btn-primary" id="tabLogin" onclick="setAuthMode('login')">Giriş Yap</button>
+        <button class="btn-secondary" id="tabSignup" onclick="setAuthMode('signup')">Kayıt Ol</button>
+      </div>
+      <div style="display:grid; gap:10px;">
+        <div id="signupFields" class="hidden" style="display:grid; gap:10px;">
+          <div><label>Takma Ad</label><input id="authName" placeholder="Örn: Yağız" /></div>
+          <div><label>Araç</label><input id="authVehicle" placeholder="Örn: VW Polo 1.0 TSI" /></div>
+        </div>
+        <div><label>E-posta</label><input id="authEmail" type="email" autocomplete="email" /></div>
+        <div><label>Şifre</label><input id="authPassword" type="password" autocomplete="current-password" /></div>
+        <button class="btn-primary" id="authSubmit" onclick="submitAuth()">Devam Et</button>
+        <div class="msg" id="authMsg"></div>
+      </div>
+    </section>
 
-    const { error } = await sb.from("profiles").update({ display_name, vehicle_label, avg_consumption_l100 }).eq("id", currentUser.id);
-    if (error) return showMsg("profMsg", error.message, "err");
+    <!-- APP -->
+    <main id="appView" class="hidden">
+      <!-- KOKPİT -->
+      <section class="page active" id="page-kokpit">
+        <div class="grid-4">
+          <div class="card">
+            <div class="kpi-label">Net Kâr (Paket Dâhil)</div>
+            <div class="kpi-val pos" id="kpiNet">0,00 TL</div>
+            <div class="kpi-sub" id="kpiNetSub">Brüt: 0,00 TL</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Saatlik Kazanç (Mesai)</div>
+            <div class="kpi-val info" id="kpiHourly">0,00 TL/sa</div>
+            <div class="kpi-sub" id="kpiShiftDuration">Süre: 0 dk</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">KM Başı Net</div>
+            <div class="kpi-val" id="kpiPerKm">0,00 TL/km</div>
+            <div class="kpi-sub" id="kpiKmTotal">Toplam: 0 km</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Martı Pro Amortisman</div>
+            <div class="kpi-val amber" id="kpiProRemaining">0,00 TL</div>
+            <div class="kpi-sub" id="kpiProDaily">Günlük pay: 0,00 TL</div>
+          </div>
+        </div>
 
-    profile.display_name = display_name;
-    profile.vehicle_label = vehicle_label;
-    profile.avg_consumption_l100 = avg_consumption_l100;
-    showMsg("profMsg", "Profil güncellendi!", "ok");
-    renderAll();
-  }
+        <div class="grid-2">
+          <div class="card">
+            <h3>Mesai & Vardiya Kontrolü</h3>
+            <div class="row-actions" style="margin-bottom:10px;">
+              <button class="btn-primary" id="shiftStartBtn" onclick="startShift()">Mesai Başlat</button>
+              <button class="btn-warn" id="shiftPauseBtn" onclick="togglePauseShift()">Mola Ver</button>
+              <button class="btn-danger" id="shiftEndBtn" onclick="endShift()">Mesai Bitir</button>
+            </div>
+            <div class="sub" id="shiftStatusText">Henüz aktif mesai yok.</div>
+            <div class="progress"><div id="proProgressBar" style="width:0%"></div></div>
+            <div class="kpi-sub" id="proProgressText" style="margin-top:8px;">Paket amortismanı: %0</div>
+          </div>
 
-  boot();
-</script>
+          <div class="card">
+            <h3>Bu İşe Girilir mi? (Hızlı Hesap)</h3>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+              <div><label>Mesafe (km)</label><input id="calcKm" type="number" step="0.1" value="7" oninput="renderQuickCalc()" /></div>
+              <div><label>Ücret (TL)</label><input id="calcFare" type="number" step="1" value="300" oninput="renderQuickCalc()" /></div>
+            </div>
+            <div class="msg ok" id="calcResult">Hesaplanıyor...</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin:0;">Günlük Tablo</h3>
+            <button class="btn-secondary" onclick="exportCsv('daily')">CSV İndir</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Tarih</th><th>Yolculuk</th><th>KM</th><th>Brüt</th><th>Yakıt</th><th>Paket Payı</th><th>Net Kâr</th></tr>
+              </thead>
+              <tbody id="dailyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin:0;">Aylık Tablo</h3>
+            <button class="btn-secondary" onclick="exportCsv('monthly')">CSV İndir</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Ay</th><th>Yolculuk</th><th>KM</th><th>Brüt</th><th>Yakıt</th><th>Paket Payı</th><th>Net Kâr</th></tr>
+              </thead>
+              <tbody id="monthlyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- YOLCULUK -->
+      <section class="page" id="page-yolculuk">
+        <div class="card">
+          <h3>Yeni Yolculuk Ekle</h3>
+          <div class="form-grid">
+            <div><label>Mesafe (km)</label><input id="tripKm" type="number" step="0.1" placeholder="7" /></div>
+            <div><label>Ücret (TL)</label><input id="tripFare" type="number" step="1" placeholder="300" /></div>
+            <div>
+              <label>Ödeme Tipi</label>
+              <select id="tripPayment">
+                <option value="cash">Nakit</option>
+                <option value="digital">Dijital</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-actions" style="margin-top:12px;">
+            <button class="btn-primary" onclick="addTrip()">Yolculuğu Kaydet (Bulut)</button>
+          </div>
+          <div class="msg" id="tripMsg"></div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3>Son Yolculuklar</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tarih</th><th>KM</th><th>Ücret</th><th>Tip</th><th>Net</th><th></th></tr></thead>
+              <tbody id="tripsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAKET & YAKIT -->
+      <section class="page" id="page-yakit">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Araç & Yakıt Ayarları</h3>
+            <div style="display:grid; gap:10px;">
+              <div><label>Araç Etiketi</label><input id="cfgVehicle" placeholder="VW Polo 1.0 TSI" /></div>
+              <div><label>Ortalama Tüketim (L/100km)</label><input id="cfgCons" type="number" step="0.1" value="6.5" /></div>
+              <div><label>Yakıt Fiyatı (TL/L)</label><input id="cfgFuelPrice" type="number" step="0.1" value="74.0" /></div>
+              <button class="btn-primary" onclick="saveVehicleConfig()">Kaydet</button>
+            </div>
+            <div class="msg" id="cfgMsg"></div>
+          </div>
+
+          <div class="card">
+            <h3>Martı Pro Paket Amortismanı</h3>
+            <div style="display:grid; gap:10px;">
+              <div><label>Paket Tutarı (TL)</label><input id="proAmount" type="number" step="1" value="2500" /></div>
+              <div><label>Paket Süresi (Gün)</label><input id="proDays" type="number" step="1" value="30" /></div>
+              <div><label>Başlangıç Tarihi</label><input id="proStart" type="date" /></div>
+              <button class="btn-primary" onclick="saveProConfig()">Paketi Güncelle</button>
+            </div>
+            <div class="msg" id="proMsg"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FİLO -->
+      <section class="page" id="page-filo">
+        <div class="card">
+          <h3>Liderlik Tablosu (Aylık)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Sürücü</th><th>Araç</th><th>KM</th><th>Yolculuk</th></tr></thead>
+              <tbody id="lbBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="nav-btn active" data-tab="kokpit" onclick="switchTab('kokpit')">📊<span>Kokpit</span></button>
+    <button class="nav-btn" data-tab="yolculuk" onclick="switchTab('yolculuk')">🚕<span>Yolculuk</span></button>
+    <button class="nav-btn" data-tab="yakit" onclick="switchTab('yakit')">⛽<span>Paket/Yakıt</span></button>
+    <button class="nav-btn" data-tab="filo" onclick="switchTab('filo')">🏆<span>Filo</span></button>
+  </nav>
+
+  <script>
+    const SUPABASE_URL = "https://vrverepkqvkkgnkoimjc.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY"; // Mevcut index.html'deki anon key ile aynı kalsın
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let authMode = "login";
+    let currentUser = null;
+    let profile = null;
+    let trips = [];
+    let shiftTimer = null;
+
+    const fmtTL = (n) => (Number(n) || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
+    const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+    const monthKey = (d) => new Date(d).toISOString().slice(0, 7);
+
+    function localKey(name) {
+      return `rotakar_${currentUser?.id || "anon"}_${name}`;
+    }
+
+    function getShiftState() {
+      try { return JSON.parse(localStorage.getItem(localKey("shift")) || "{}"); }
+      catch { return {}; }
+    }
+    function setShiftState(st) {
+      localStorage.setItem(localKey("shift"), JSON.stringify(st));
+    }
+
+    function getProState() {
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        return {
+          amount: 2500, days: 30, start: today,
+          ...JSON.parse(localStorage.getItem(localKey("pro")) || "{}")
+        };
+      } catch { return { amount: 2500, days: 30, start: today }; }
+    }
+    function setProState(pro) {
+      localStorage.setItem(localKey("pro"), JSON.stringify(pro));
+    }
+
+    function getShiftElapsedMs() {
+      const st = getShiftState();
+      let total = Number(st.accumulatedMs || 0);
+      if (st.running && st.startedAt) total += Date.now() - st.startedAt;
+      return total;
+    }
+
+    function startShift() {
+      const st = getShiftState();
+      if (st.running) return;
+      setShiftState({ ...st, running: true, startedAt: Date.now() });
+      renderShift();
+    }
+    function togglePauseShift() {
+      const st = getShiftState();
+      if (!st.running) return;
+      const elapsed = (Number(st.accumulatedMs || 0)) + (Date.now() - st.startedAt);
+      setShiftState({ ...st, running: false, startedAt: null, accumulatedMs: elapsed });
+      renderShift();
+    }
+    function endShift() {
+      const st = getShiftState();
+      const totalMs = getShiftElapsedMs();
+      if (totalMs > 0) {
+        const logs = JSON.parse(localStorage.getItem(localKey("shift_logs")) || "[]");
+        logs.unshift({ date: new Date().toISOString(), durationMs: totalMs });
+        localStorage.setItem(localKey("shift_logs"), JSON.stringify(logs.slice(0, 60)));
+      }
+      setShiftState({ running: false, startedAt: null, accumulatedMs: 0 });
+      renderShift();
+      renderAll();
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById("signupFields").classList.toggle("hidden", mode !== "signup");
+      document.getElementById("tabLogin").className = mode === "login" ? "btn-primary" : "btn-secondary";
+      document.getElementById("tabSignup").className = mode === "signup" ? "btn-primary" : "btn-secondary";
+    }
+
+    async function submitAuth() {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const msg = document.getElementById("authMsg");
+      msg.className = "msg"; msg.textContent = "İşleniyor...";
+      try {
+        if (authMode === "signup") {
+          const displayName = document.getElementById("authName").value.trim() || email.split("@")[0];
+          const vehicleLabel = document.getElementById("authVehicle").value.trim();
+          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+          if (error) throw error;
+          if (data.user) {
+            await sb.from("profiles").upsert({
+              id: data.user.id,
+              display_name: displayName,
+              vehicle_label: vehicleLabel,
+              avg_consumption_l100: 6.5,
+              fuel_price_tl: 74.0,
+              subscription_expires_at: new Date(Date.now() + 30 * 86400000).toISOString()
+            });
+          }
+          msg.className = "msg ok"; msg.textContent = "Kayıt başarılı! Açılıyor...";
+        } else {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+        }
+        await boot();
+      } catch (e) {
+        msg.className = "msg err"; msg.textContent = e.message || "Giriş başarısız.";
+      }
+    }
+
+    async function signOut() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById("page-" + name).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      if (name === "filo") loadLeaderboard();
+    }
+
+    function calcFuelCost(km) {
+      const cons = Number(profile?.avg_consumption_l100 || 6.5);
+      const price = Number(profile?.fuel_price_tl || 74.0);
+      return (Number(km) || 0) * (cons / 100) * price;
+    }
+
+    function calcProAmortization() {
+      const pro = getProState();
+      const days = Math.max(1, Number(pro.days || 30));
+      const amount = Math.max(0, Number(pro.amount || 0));
+      const dailyShare = amount / days;
+      const startMs = new Date((pro.start || new Date().toISOString().slice(0, 10)) + "T00:00:00").getTime();
+      const elapsedDays = Math.max(0, Math.min(days, Math.floor((Date.now() - startMs) / 86400000) + 1));
+      const amortized = Math.min(amount, dailyShare * elapsedDays);
+      const remaining = Math.max(0, amount - amortized);
+      const pct = amount > 0 ? Math.round((amortized / amount) * 100) : 0;
+      return { amount, days, dailyShare, amortized, remaining, pct };
+    }
+
+    function renderQuickCalc() {
+      const km = Number(document.getElementById("calcKm").value || 0);
+      const fare = Number(document.getElementById("calcFare").value || 0);
+      const fuel = calcFuelCost(km);
+      const net = fare - fuel;
+      const el = document.getElementById("calcResult");
+      el.className = "msg " + (net >= 0 ? "ok" : "err");
+      el.textContent = `Yakıt: ${fmtTL(fuel)} · Net: ${fmtTL(net)} · KM Başı: ${(km > 0 ? net / km : 0).toFixed(2)} TL/km`;
+    }
+
+    function renderShift() {
+      const st = getShiftState();
+      const ms = getShiftElapsedMs();
+      const mins = Math.floor(ms / 60000);
+      const hrs = Math.floor(mins / 60);
+      const remMin = mins % 60;
+      const label = `${hrs}s ${remMin}dk`;
+      document.getElementById("shiftTimerPill").textContent = st.running ? `Mesai: ${label}` : (ms > 0 ? `Mola: ${label}` : "Mesai: Kapalı");
+      document.getElementById("shiftStatusText").textContent = st.running
+        ? `Aktif mesai sürüyor (${label}).`
+        : (ms > 0 ? `Mesai molada (${label}).` : "Henüz aktif mesai yok.");
+      document.getElementById("kpiShiftDuration").textContent = `Süre: ${label}`;
+    }
+
+    function groupRows(rows, keyFn, proDaily) {
+      const map = new Map();
+      for (const r of rows) {
+        const k = keyFn(r.created_at || new Date().toISOString());
+        const cur = map.get(k) || { key: k, count: 0, km: 0, fare: 0, fuel: 0 };
+        const km = Number(r.distance_km ?? r.km ?? 0);
+        const fare = Number(r.fare_tl ?? r.amount_tl ?? 0);
+        cur.count += 1;
+        cur.km += km;
+        cur.fare += fare;
+        cur.fuel += calcFuelCost(km);
+        map.set(k, cur);
+      }
+      return [...map.values()].sort((a, b) => b.key.localeCompare(a.key)).map(x => ({
+        ...x,
+        proShare: proDaily,
+        net: x.fare - x.fuel - proDaily
+      }));
+    }
+
+    let lastDaily = [];
+    let lastMonthly = [];
+
+    function renderAll() {
+      const pro = calcProAmortization();
+      const totalKm = trips.reduce((s, t) => s + Number(t.distance_km ?? t.km ?? 0), 0);
+      const totalFare = trips.reduce((s, t) => s + Number(t.fare_tl ?? t.amount_tl ?? 0), 0);
+      const totalFuel = trips.reduce((s, t) => s + calcFuelCost(t.distance_km ?? t.km ?? 0), 0);
+      const netAll = totalFare - totalFuel - pro.amortized;
+
+      const logs = JSON.parse(localStorage.getItem(localKey("shift_logs")) || "[]");
+      const loggedMs = logs.reduce((s, x) => s + Number(x.durationMs || 0), 0) + getShiftElapsedMs();
+      const hours = loggedMs / 3600000;
+
+      document.getElementById("kpiNet").textContent = fmtTL(netAll);
+      document.getElementById("kpiNet").className = "kpi-val " + (netAll >= 0 ? "pos" : "neg");
+      document.getElementById("kpiNetSub").textContent = `Brüt: ${fmtTL(totalFare)} · Yakıt: ${fmtTL(totalFuel)}`;
+      document.getElementById("kpiHourly").textContent = (hours > 0 ? (netAll / hours).toFixed(2) : "0,00") + " TL/sa";
+      document.getElementById("kpiPerKm").textContent = (totalKm > 0 ? (netAll / totalKm).toFixed(2) : "0,00") + " TL/km";
+      document.getElementById("kpiKmTotal").textContent = `Toplam: ${totalKm.toFixed(1)} km`;
+      document.getElementById("kpiProRemaining").textContent = fmtTL(pro.remaining);
+      document.getElementById("kpiProDaily").textContent = `Günlük pay: ${fmtTL(pro.dailyShare)}`;
+      document.getElementById("proProgressBar").style.width = pro.pct + "%";
+      document.getElementById("proProgressText").textContent = `Paket amortismanı: %${pro.pct} (${fmtTL(pro.amortized)} / ${fmtTL(pro.amount)})`;
+
+      lastDaily = groupRows(trips, dayKey, pro.dailyShare);
+      lastMonthly = groupRows(trips, monthKey, pro.dailyShare * 30);
+
+      document.getElementById("dailyTableBody").innerHTML = lastDaily.length ? lastDaily.map(r => `
+        <tr>
+          <td>${r.key}</td><td>${r.count}</td><td>${r.km.toFixed(1)}</td>
+          <td>${fmtTL(r.fare)}</td><td>${fmtTL(r.fuel)}</td><td>${fmtTL(r.proShare)}</td>
+          <td class="${r.net >= 0 ? "pos" : "neg"}">${fmtTL(r.net)}</td>
+        </tr>`).join("") : `<tr><td colspan="7">Henüz kayıt yok.</td></tr>`;
+
+      document.getElementById("monthlyTableBody").innerHTML = lastMonthly.length ? lastMonthly.map(r => `
+        <tr>
+          <td>${r.key}</td><td>${r.count}</td><td>${r.km.toFixed(1)}</td>
+          <td>${fmtTL(r.fare)}</td><td>${fmtTL(r.fuel)}</td><td>${fmtTL(r.proShare)}</td>
+          <td class="${r.net >= 0 ? "pos" : "neg"}">${fmtTL(r.net)}</td>
+        </tr>`).join("") : `<tr><td colspan="7">Henüz kayıt yok.</td></tr>`;
+
+      document.getElementById("tripsTableBody").innerHTML = trips.length ? trips.slice(0, 30).map(t => {
+        const km = Number(t.distance_km ?? t.km ?? 0);
+        const fare = Number(t.fare_tl ?? t.amount_tl ?? 0);
+        const net = fare - calcFuelCost(km);
+        return `<tr>
+          <td>${dayKey(t.created_at || new Date().toISOString())}</td>
+          <td>${km.toFixed(1)}</td><td>${fmtTL(fare)}</td>
+          <td>${(t.payment_type || "cash") === "cash" ? "Nakit" : "Dijital"}</td>
+          <td class="${net >= 0 ? "pos" : "neg"}">${fmtTL(net)}</td>
+          <td><button class="btn-danger" onclick="deleteTrip('${t.id}')">Sil</button></td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="6">Henüz yolculuk kaydı yok.</td></tr>`;
+
+      renderQuickCalc();
+      renderShift();
+    }
+
+    function exportCsv(type) {
+      const rows = type === "daily" ? lastDaily : lastMonthly;
+      const header = ["donem", "yolculuk", "km", "brut_tl", "yakit_tl", "paket_pay_tl", "net_tl"].join(",");
+      const lines = rows.map(r => [r.key, r.count, r.km.toFixed(1), r.fare.toFixed(2), r.fuel.toFixed(2), r.proShare.toFixed(2), r.net.toFixed(2)].join(","));
+      const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `rotakar_${type}.csv`;
+      a.click();
+    }
+
+    async function addTrip() {
+      const km = Number(document.getElementById("tripKm").value);
+      const fare = Number(document.getElementById("tripFare").value);
+      const paymentType = document.getElementById("tripPayment").value;
+      const msg = document.getElementById("tripMsg");
+      if (!km || !fare) { msg.className = "msg err"; msg.textContent = "KM ve ücret gir."; return; }
+      const { error } = await sb.from("trips").insert({
+        user_id: currentUser.id, distance_km: km, fare_tl: fare, payment_type: paymentType
+      });
+      if (error) { msg.className = "msg err"; msg.textContent = error.message; return; }
+      msg.className = "msg ok"; msg.textContent = "Yolculuk kaydedildi.";
+      document.getElementById("tripKm").value = ""; document.getElementById("tripFare").value = "";
+      await loadTrips(); renderAll();
+    }
+
+    async function deleteTrip(id) {
+      await sb.from("trips").delete().eq("id", id);
+      await loadTrips(); renderAll();
+    }
+
+    async function saveVehicleConfig() {
+      const vehicle = document.getElementById("cfgVehicle").value.trim();
+      const cons = Number(document.getElementById("cfgCons").value || 6.5);
+      const fuelPrice = Number(document.getElementById("cfgFuelPrice").value || 74.0);
+      const { error } = await sb.from("profiles").upsert({
+        id: currentUser.id, vehicle_label: vehicle, avg_consumption_l100: cons, fuel_price_tl: fuelPrice
+      });
+      const msg = document.getElementById("cfgMsg");
+      msg.className = error ? "msg err" : "msg ok";
+      msg.textContent = error ? error.message : "Araç/yakıt ayarları kaydedildi.";
+      profile = { ...profile, vehicle_label: vehicle, avg_consumption_l100: cons, fuel_price_tl: fuelPrice };
+      renderAll();
+    }
+
+    function saveProConfig() {
+      const pro = {
+        amount: Number(document.getElementById("proAmount").value || 0),
+        days: Math.max(1, Number(document.getElementById("proDays").value || 30)),
+        start: document.getElementById("proStart").value || new Date().toISOString().slice(0, 10)
+      };
+      setProState(pro);
+      const msg = document.getElementById("proMsg");
+      msg.className = "msg ok"; msg.textContent = "Martı Pro amortisman ayarları güncellendi.";
+      renderAll();
+    }
+
+    async function loadTrips() {
+      const { data } = await sb.from("trips").select("*").eq("user_id", currentUser.id).order("created_at", { ascending: false }).limit(200);
+      trips = data || [];
+    }
+
+    async function loadLeaderboard() {
+      const { data, error } = await sb.from("leaderboard_monthly").select("*").limit(20);
+      const body = document.getElementById("lbBody");
+      if (error || !data?.length) { body.innerHTML = `<tr><td colspan="5">Kayıt bulunamadı.</td></tr>`; return; }
+      body.innerHTML = data.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.display_name || "Sürücü"}</td>
+          <td>${r.vehicle_label || "-"}</td>
+          <td>${Number(r.total_km || 0).toFixed(1)}</td>
+          <td>${r.trip_count || 0}</td>
+        </tr>`).join("");
+    }
+
+    async function boot() {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) {
+        document.getElementById("authView").classList.remove("hidden");
+        document.getElementById("appView").classList.add("hidden");
+        document.getElementById("bottomNav").classList.add("hidden");
+        return;
+      }
+      currentUser = user;
+      document.getElementById("authView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("bottomNav").classList.remove("hidden");
+
+      const { data: prof } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      profile = prof || {
+        id: user.id,
+        display_name: user.user_metadata?.display_name || user.email.split("@")[0],
+        vehicle_label: "", avg_consumption_l100: 6.5, fuel_price_tl: 74.0,
+        subscription_expires_at: new Date(Date.now() + 30 * 86400000).toISOString()
+      };
+      if (!prof) await sb.from("profiles").upsert(profile);
+
+      document.getElementById("userSubtitle").textContent = `${profile.display_name} · ${profile.vehicle_label || "Araç belirtilmedi"}`;
+      const active = !profile.subscription_expires_at || new Date(profile.subscription_expires_at) > new Date();
+      const badge = document.getElementById("subBadge");
+      badge.textContent = active ? "Aktif" : "Süresi Doldu";
+      badge.className = "pill " + (active ? "ok" : "warn");
+
+      document.getElementById("cfgVehicle").value = profile.vehicle_label || "";
+      document.getElementById("cfgCons").value = profile.avg_consumption_l100 ?? 6.5;
+      document.getElementById("cfgFuelPrice").value = profile.fuel_price_tl ?? 74.0;
+
+      const pro = getProState();
+      document.getElementById("proAmount").value = pro.amount;
+      document.getElementById("proDays").value = pro.days;
+      document.getElementById("proStart").value = pro.start;
+
+      await loadTrips();
+      renderAll();
+      if (shiftTimer) clearInterval(shiftTimer);
+      shiftTimer = setInterval(renderShift, 15000);
+    }
+
+    boot();
+  </script>
 </body>
 </html>
