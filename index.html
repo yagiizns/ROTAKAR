@@ -288,12 +288,15 @@
         });
         if (error) throw error;
         if (data.user) {
-          await sb.from("profiles").update({
-            display_name: displayName,
-            vehicle_label: vehicleLabel,
-            avg_consumption_l100: cons
-          }).eq("id", data.user.id);
-        }
+  await sb.from("profiles").upsert({
+    id: data.user.id,
+    display_name: displayName,
+    vehicle_label: vehicleLabel,
+    avg_consumption_l100: cons,
+    fuel_price_tl: 74.0,
+    subscription_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+  });
+}
         showMsg("authMsg", "Kayıt başarılı! Oturum açılıyor...", "ok");
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
@@ -331,7 +334,18 @@
     currentUser = user;
     const { data: prof } = await sb.from("profiles").select("*").eq("id", user.id).single();
     profile = prof;
-
+    if (!profile) {
+  const fallback = {
+    id: user.id,
+    display_name: user.user_metadata?.display_name || user.email.split("@")[0],
+    vehicle_label: "",
+    avg_consumption_l100: 6.5,
+    fuel_price_tl: 74.0,
+    subscription_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+  };
+  await sb.from("profiles").upsert(fallback);
+  profile = fallback;
+}
     const isActive = new Date(profile.subscription_expires_at) > new Date();
     const badge = document.getElementById("subBadge");
     badge.textContent = isActive ? "Aktif Üye" : "Süre Doldu";
